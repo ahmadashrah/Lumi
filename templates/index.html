@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Measurement Extractor</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --panel: #1a2029;
+    --panel-2: #222a35;
+    --border: #2c3541;
+    --text: #e8ecef;
+    --muted: #8a96a3;
+    --accent: #4f8cff;
+    --accent-2: #3a6fd1;
+    --ok: #4ade80;
+    --err: #f87171;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+  header {
+    padding: 24px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 32px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .panel h2 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 11px;
+    font: inherit;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 90px; font-family: inherit; }
+  .field { margin-bottom: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .dropzone {
+    border: 2px dashed var(--border);
+    border-radius: 8px;
+    padding: 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone.drag { border-color: var(--accent); background: rgba(79, 140, 255, 0.05); }
+  .dropzone .name { color: var(--accent); font-weight: 500; }
+  .dropzone .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .advanced { margin-top: 8px; }
+  .advanced summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+    padding: 6px 0;
+    user-select: none;
+  }
+  .advanced summary:hover { color: var(--text); }
+  .advanced[open] summary { margin-bottom: 12px; }
+  .checks { display: flex; gap: 16px; flex-wrap: wrap; }
+  .checks label {
+    display: flex; align-items: center; gap: 6px;
+    text-transform: none; letter-spacing: 0;
+    margin: 0; color: var(--text); font-size: 13px; cursor: pointer;
+  }
+  button.primary {
+    width: 100%;
+    background: var(--accent);
+    color: white;
+    border: 0;
+    border-radius: 6px;
+    padding: 11px;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: background 0.15s;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-2); }
+  button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .status-line {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; margin-bottom: 12px;
+  }
+  .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--muted);
+  }
+  .dot.running { background: var(--warn); animation: pulse 1.2s infinite; }
+  .dot.done { background: var(--ok); }
+  .dot.error { background: var(--err); }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+  pre.log {
+    background: #0a0e13;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    font: 12px/1.45 "SF Mono", Menlo, Consolas, monospace;
+    color: #c8d0d6;
+    max-height: 360px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin: 0;
+  }
+  .results { margin-top: 16px; }
+  .results-actions { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+  .btn {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 12px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .totals {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .stat {
+    background: var(--panel-2);
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+  }
+  .stat .v { font-size: 20px; font-weight: 600; }
+  .stat .k { color: var(--muted); font-size: 11px; text-transform: uppercase; }
+  .summary-md {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 18px;
+    max-height: 420px;
+    overflow-y: auto;
+    font-size: 13px;
+  }
+  .summary-md h1, .summary-md h2, .summary-md h3 { margin-top: 1em; margin-bottom: 0.4em; }
+  .summary-md h1 { font-size: 17px; }
+  .summary-md h2 { font-size: 15px; }
+  .summary-md h3 { font-size: 14px; }
+  .summary-md code { background: #0a0e13; padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+  .summary-md ul, .summary-md ol { padding-left: 22px; }
+  .error-box {
+    background: rgba(248, 113, 113, 0.08);
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    color: var(--err);
+    padding: 10px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-family: "SF Mono", Menlo, Consolas, monospace;
+    white-space: pre-wrap;
+    word-break: break-word;
+    margin-top: 12px;
+  }
+  .muted { color: var(--muted); font-size: 12px; }
+  .or-sep { display:flex; align-items:center; gap:10px; margin:10px 0; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; }
+  .or-sep::before, .or-sep::after { content:""; flex:1; height:1px; background: var(--border); }
+  .drive-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px;
+    font: inherit; cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .drive-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .drive-picked {
+    background: rgba(79,140,255,0.08);
+    border: 1px solid rgba(79,140,255,0.4);
+    border-radius: 6px;
+    padding: 10px 12px;
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px;
+  }
+  .drive-picked .clear {
+    margin-left: auto;
+    background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 16px; line-height: 1;
+  }
+  .drive-picked .clear:hover { color: var(--err); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    display: none; align-items: center; justify-content: center;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    width: min(640px, 92vw);
+    max-height: 82vh;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .modal-head {
+    padding: 14px 18px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .modal-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .modal-head button { margin-left: auto; background: transparent; border: 0; color: var(--muted); cursor: pointer; font-size: 20px; line-height: 1; }
+  .crumbs { padding: 10px 18px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .crumbs button { background: transparent; border: 0; color: var(--accent); cursor: pointer; font: inherit; padding: 0; }
+  .modal-body { overflow-y: auto; padding: 6px 0; flex: 1; }
+  .row-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 18px; cursor: pointer;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    font-size: 13px;
+  }
+  .row-item:hover { background: var(--panel-2); }
+  .row-item .icon { color: var(--muted); width: 16px; text-align: center; }
+  .row-item .meta { margin-left: auto; color: var(--muted); font-size: 11px; }
+  .row-item.selected { background: rgba(79,140,255,0.1); }
+  .modal-foot { padding: 12px 18px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+  .email-box {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px 14px 12px;
+    margin-bottom: 14px;
+  }
+  .email-head {
+    font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 10px;
+  }
+  .email-row { margin-bottom: 10px; }
+  .email-row label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px; display: block; }
+  .email-row select,
+  .email-row input[type="text"],
+  .email-row textarea {
+    width: 100%; background: #0f1419; color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 9px; font: inherit; font-size: 13px; outline: none; resize: vertical;
+  }
+  .email-row select:focus, .email-row input:focus, .email-row textarea:focus { border-color: var(--accent); }
+  .btn.primary-btn {
+    background: var(--accent); color: #fff; border: 0; cursor: pointer;
+    width: 100%; padding: 9px; font-weight: 600; margin-top: 4px;
+  }
+  .btn.primary-btn:hover { background: var(--accent-2); color: #fff; }
+  .btn.primary-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .email-status { font-size: 12px; margin-top: 8px; min-height: 16px; color: var(--muted); white-space: pre-wrap; word-break: break-word; }
+  .email-status.ok { color: var(--ok); }
+  .email-status.err { color: var(--err); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Measurement Extractor</h1>
+  <span class="sub">PDF drawings & datasheets → structured dimensions</span>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>New extraction</h2>
+    <form id="form">
+      <div class="field">
+        <label for="pdf">PDF file</label>
+        <div id="dropzone" class="dropzone">
+          <div id="dz-text">Click to choose a PDF, or drag one here</div>
+          <div class="hint">Max 200 MB</div>
+          <input id="pdf" name="pdf" type="file" accept="application/pdf" hidden />
+        </div>
+
+        <div class="or-sep">or</div>
+
+        <button type="button" id="drive-btn" class="drive-btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.52L1.15 15l3.85 6 6.56-11.48L7.71 3.52zm8.13 6.48L22.85 21H15l-3.42-6 4.26-5zM9.4 15l3.12 5.5H4.4l-1.3-2.25L6.25 13l3.15 2z"/></svg>
+          <span id="drive-btn-text">Browse Google Drive</span>
+        </button>
+
+        <div id="drive-picked" class="drive-picked" style="display:none;margin-top:10px;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7.71 3.52L1.15 15l3.85 6 6.56-11.48L7.71 3.52zm8.13 6.48L22.85 21H15l-3.42-6 4.26-5z"/></svg>
+          <span id="drive-picked-name">—</span>
+          <button type="button" class="clear" id="drive-clear" title="Clear">×</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="instructions">Special instructions <span class="muted" style="text-transform:none;letter-spacing:0;">(optional)</span></label>
+        <textarea id="instructions" name="instructions"
+          placeholder="e.g. Drawing scale is 1/4&quot;=1ft. Focus on wall lengths and ceiling heights only. Ignore title block dimensions."></textarea>
+      </div>
+
+      <details class="advanced">
+        <summary>Advanced options</summary>
+
+        <div class="row">
+          <div class="field">
+            <label for="effort">Effort</label>
+            <select id="effort" name="effort">
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high" selected>high</option>
+              <option value="xhigh">xhigh</option>
+              <option value="max">max</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pages">Pages</label>
+            <input id="pages" name="pages" type="text" placeholder="e.g. 1-3,5 (blank = all)" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="dpi">Render DPI</label>
+            <input id="dpi" name="dpi" type="number" min="120" max="400" value="200" />
+          </div>
+          <div class="field">
+            <label for="hi_dpi">Recrop DPI</label>
+            <input id="hi_dpi" name="hi_dpi" type="number" min="150" max="500" value="220" />
+          </div>
+        </div>
+
+        <div class="field checks">
+          <label><input type="checkbox" id="no_critic" name="no_critic" /> Skip critic pass</label>
+          <label><input type="checkbox" id="no_recrop" name="no_recrop" /> Skip recrop pass</label>
+        </div>
+      </details>
+
+      <button id="go" class="primary" type="submit">Extract measurements</button>
+    </form>
+    <div id="form-error" class="error-box" style="display:none"></div>
+  </section>
+
+  <section class="panel">
+    <h2>Progress & results</h2>
+    <div id="idle" class="muted">Upload a PDF to begin. Live log will appear here.</div>
+
+    <div id="running" style="display:none">
+      <div class="status-line">
+        <span class="dot" id="dot"></span>
+        <span id="status-text">—</span>
+        <span id="status-file" class="muted" style="margin-left:auto"></span>
+      </div>
+      <pre id="log" class="log"></pre>
+    </div>
+
+    <div id="results" class="results" style="display:none">
+      <div class="totals">
+        <div class="stat"><div class="v" id="total-pages">–</div><div class="k">pages</div></div>
+        <div class="stat"><div class="v" id="total-meas">–</div><div class="k">measurements</div></div>
+        <div class="stat"><div class="v" id="total-unres">–</div><div class="k">unresolved</div></div>
+      </div>
+      <div class="results-actions">
+        <a class="btn" id="dl-report">Download PDF report</a>
+        <a class="btn" id="dl-json">JSON</a>
+        <a class="btn" id="dl-md">Markdown</a>
+      </div>
+
+      <div class="email-box" id="email-box">
+        <div class="email-head">Email this report</div>
+        <div class="email-row">
+          <label for="email-select">Recipients</label>
+          <select id="email-select" multiple size="4"></select>
+        </div>
+        <div class="email-row">
+          <label for="email-extra">Additional recipients (comma-separated)</label>
+          <input type="text" id="email-extra" placeholder="someone@company.com, another@company.com" />
+        </div>
+        <div class="email-row">
+          <label for="email-note">Note (optional)</label>
+          <textarea id="email-note" rows="3" placeholder="Short note to include in the email body…"></textarea>
+        </div>
+        <button type="button" class="btn primary-btn" id="email-send">Send report</button>
+        <div id="email-status" class="email-status"></div>
+      </div>
+
+      <div class="summary-md" id="summary"></div>
+    </div>
+  </section>
+</main>
+
+<div class="modal-backdrop" id="drive-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="#4f8cff"><path d="M7.71 3.52L1.15 15l3.85 6 6.56-11.48L7.71 3.52zm8.13 6.48L22.85 21H15l-3.42-6 4.26-5zM9.4 15l3.12 5.5H4.4l-1.3-2.25L6.25 13l3.15 2z"/></svg>
+      <h3>Pick a PDF from Google Drive</h3>
+      <button type="button" id="drive-close">×</button>
+    </div>
+    <div class="crumbs" id="drive-crumbs"></div>
+    <div class="modal-body" id="drive-body">
+      <div style="padding:24px;text-align:center;color:var(--muted);">Loading…</div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn" id="drive-cancel">Cancel</button>
+      <button type="button" class="btn" id="drive-select" disabled style="border-color:var(--accent);color:var(--accent);">Use this file</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const dz = document.getElementById("dropzone");
+const pdfInput = document.getElementById("pdf");
+const dzText = document.getElementById("dz-text");
+
+let driveSessionId = null;
+let drivePicked = null; // { id, name }
+
+function clearLocalFile() {
+  pdfInput.value = "";
+  dzText.textContent = "Click to choose a PDF, or drag one here";
+}
+function clearDrivePick() {
+  drivePicked = null;
+  document.getElementById("drive-picked").style.display = "none";
+}
+
+dz.addEventListener("click", () => pdfInput.click());
+pdfInput.addEventListener("change", () => {
+  if (pdfInput.files[0]) {
+    dzText.innerHTML = `<span class="name">${pdfInput.files[0].name}</span>`;
+    clearDrivePick();
+  }
+});
+["dragover","dragenter"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.add("drag");
+}));
+["dragleave","drop"].forEach(ev => dz.addEventListener(ev, e => {
+  e.preventDefault(); dz.classList.remove("drag");
+}));
+dz.addEventListener("drop", e => {
+  const f = e.dataTransfer.files[0];
+  if (f && f.type === "application/pdf") {
+    const dt = new DataTransfer();
+    dt.items.add(f);
+    pdfInput.files = dt.files;
+    dzText.innerHTML = `<span class="name">${f.name}</span>`;
+    clearDrivePick();
+  }
+});
+
+// ────── Google Drive picker ──────
+const driveBtn = document.getElementById("drive-btn");
+const driveBtnText = document.getElementById("drive-btn-text");
+const driveModal = document.getElementById("drive-modal");
+const driveBody = document.getElementById("drive-body");
+const driveCrumbs = document.getElementById("drive-crumbs");
+const driveSelectBtn = document.getElementById("drive-select");
+const drivePickedBox = document.getElementById("drive-picked");
+const drivePickedName = document.getElementById("drive-picked-name");
+
+document.getElementById("drive-clear").addEventListener("click", clearDrivePick);
+document.getElementById("drive-close").addEventListener("click", () => driveModal.classList.remove("open"));
+document.getElementById("drive-cancel").addEventListener("click", () => driveModal.classList.remove("open"));
+
+let crumbTrail = [{ id: "root", name: "My Drive" }];
+let pickedInModal = null;
+
+async function driveAuthOrOpen() {
+  driveBtnText.textContent = "Connecting...";
+  driveBtn.disabled = true;
+  try {
+    const url = driveSessionId ? `/api/drive/auth?session_id=${driveSessionId}` : "/api/drive/auth";
+    const res = await fetch(url);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    driveSessionId = data.session_id;
+    if (data.status === "connected") {
+      openPicker();
+    } else if (data.auth_url) {
+      const popup = window.open(data.auth_url, "drive_auth", "width=520,height=640");
+      const onMessage = (ev) => {
+        if (ev.data === "drive_connected") {
+          window.removeEventListener("message", onMessage);
+          openPicker();
+        }
+      };
+      window.addEventListener("message", onMessage);
+      // fallback poll
+      const pollAuth = setInterval(async () => {
+        try {
+          const s = await fetch(`/api/drive/status?session_id=${driveSessionId}`).then(r => r.json());
+          if (s.status === "connected") {
+            clearInterval(pollAuth);
+            try { popup && popup.close(); } catch (_) {}
+            openPicker();
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+  } catch (e) {
+    alert("Google Drive: " + e.message);
+  } finally {
+    driveBtnText.textContent = "Browse Google Drive";
+    driveBtn.disabled = false;
+  }
+}
+
+function openPicker() {
+  crumbTrail = [{ id: "root", name: "My Drive" }];
+  pickedInModal = null;
+  driveSelectBtn.disabled = true;
+  driveModal.classList.add("open");
+  loadFolder("root");
+}
+
+async function loadFolder(folderId) {
+  driveBody.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);">Loading…</div>`;
+  try {
+    const res = await fetch(`/api/drive/browse?session_id=${driveSessionId}&folder_id=${encodeURIComponent(folderId)}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    renderCrumbs();
+    renderListing(data);
+  } catch (e) {
+    driveBody.innerHTML = `<div style="padding:24px;text-align:center;color:var(--err);">${e.message}</div>`;
+  }
+}
+
+function renderCrumbs() {
+  driveCrumbs.innerHTML = "";
+  crumbTrail.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.textContent = c.name;
+    b.onclick = () => {
+      crumbTrail = crumbTrail.slice(0, i + 1);
+      pickedInModal = null;
+      driveSelectBtn.disabled = true;
+      loadFolder(c.id);
+    };
+    driveCrumbs.appendChild(b);
+    if (i < crumbTrail.length - 1) {
+      const sep = document.createElement("span");
+      sep.textContent = "›";
+      driveCrumbs.appendChild(sep);
+    }
+  });
+}
+
+function renderListing({ folders, files }) {
+  driveBody.innerHTML = "";
+  if (!folders.length && !files.length) {
+    driveBody.innerHTML = `<div style="padding:24px;text-align:center;color:var(--muted);">This folder has no PDFs or subfolders.</div>`;
+    return;
+  }
+  folders.forEach(f => {
+    const row = document.createElement("div");
+    row.className = "row-item";
+    row.innerHTML = `<span class="icon">📁</span><span>${escapeHtml(f.name)}</span>`;
+    row.onclick = () => {
+      crumbTrail.push({ id: f.id, name: f.name });
+      pickedInModal = null;
+      driveSelectBtn.disabled = true;
+      loadFolder(f.id);
+    };
+    driveBody.appendChild(row);
+  });
+  files.forEach(f => {
+    const row = document.createElement("div");
+    row.className = "row-item";
+    const size = f.size ? `${(f.size/1024/1024).toFixed(1)} MB` : "";
+    row.innerHTML = `<span class="icon">📄</span><span>${escapeHtml(f.name)}</span><span class="meta">${size}</span>`;
+    row.onclick = () => {
+      document.querySelectorAll(".row-item.selected").forEach(el => el.classList.remove("selected"));
+      row.classList.add("selected");
+      pickedInModal = { id: f.id, name: f.name };
+      driveSelectBtn.disabled = false;
+    };
+    driveBody.appendChild(row);
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+
+driveBtn.addEventListener("click", driveAuthOrOpen);
+
+// ────── Recipients + email send ──────
+let recipientsCache = null;
+async function populateRecipients() {
+  const sel = document.getElementById("email-select");
+  if (recipientsCache === null) {
+    try {
+      const r = await fetch("/api/recipients");
+      const d = await r.json();
+      recipientsCache = d.recipients || [];
+    } catch (e) {
+      recipientsCache = [];
+    }
+  }
+  sel.innerHTML = "";
+  if (!recipientsCache.length) {
+    const opt = document.createElement("option");
+    opt.disabled = true;
+    opt.textContent = "No saved recipients — add them to recipients.json";
+    sel.appendChild(opt);
+    return;
+  }
+  for (const r of recipientsCache) {
+    const opt = document.createElement("option");
+    opt.value = r.email;
+    opt.textContent = r.name && r.name !== r.email ? `${r.name} <${r.email}>` : r.email;
+    sel.appendChild(opt);
+  }
+}
+
+document.getElementById("email-send").addEventListener("click", async () => {
+  if (!currentJob) return;
+  const statusEl = document.getElementById("email-status");
+  const sendBtn = document.getElementById("email-send");
+  statusEl.className = "email-status";
+  statusEl.textContent = "";
+
+  const picked = Array.from(document.getElementById("email-select").selectedOptions)
+    .map(o => o.value).filter(Boolean);
+  const extra = document.getElementById("email-extra").value
+    .split(/[;,]/).map(s => s.trim()).filter(Boolean);
+  const to = Array.from(new Set([...picked, ...extra]));
+  if (!to.length) {
+    statusEl.className = "email-status err";
+    statusEl.textContent = "Pick at least one recipient.";
+    return;
+  }
+
+  sendBtn.disabled = true;
+  sendBtn.textContent = "Sending...";
+  try {
+    const res = await fetch(`/api/job/${currentJob}/email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to,
+        note: document.getElementById("email-note").value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    statusEl.className = "email-status ok";
+    statusEl.textContent = `Sent to ${to.join(", ")} ✓`;
+  } catch (e) {
+    statusEl.className = "email-status err";
+    statusEl.textContent = "Send failed: " + e.message;
+  } finally {
+    sendBtn.disabled = false;
+    sendBtn.textContent = "Send report";
+  }
+});
+driveSelectBtn.addEventListener("click", () => {
+  if (!pickedInModal) return;
+  drivePicked = pickedInModal;
+  drivePickedName.textContent = drivePicked.name;
+  drivePickedBox.style.display = "flex";
+  clearLocalFile();
+  driveModal.classList.remove("open");
+});
+
+const form = document.getElementById("form");
+const errBox = document.getElementById("form-error");
+const goBtn = document.getElementById("go");
+
+const idleEl = document.getElementById("idle");
+const runningEl = document.getElementById("running");
+const resultsEl = document.getElementById("results");
+const logEl = document.getElementById("log");
+const dot = document.getElementById("dot");
+const statusText = document.getElementById("status-text");
+const statusFile = document.getElementById("status-file");
+
+let pollTimer = null;
+let logOffset = 0;
+let currentJob = null;
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  errBox.style.display = "none";
+
+  const hasLocal = !!pdfInput.files[0];
+  const hasDrive = !!drivePicked;
+  if (!hasLocal && !hasDrive) {
+    errBox.textContent = "Please choose a PDF (local or from Google Drive).";
+    errBox.style.display = "block";
+    return;
+  }
+
+  const displayName = hasDrive ? drivePicked.name : pdfInput.files[0].name;
+
+  goBtn.disabled = true;
+  goBtn.textContent = hasDrive ? "Downloading from Drive..." : "Uploading...";
+  idleEl.style.display = "none";
+  resultsEl.style.display = "none";
+  runningEl.style.display = "block";
+  logEl.textContent = "";
+  logOffset = 0;
+  setStatus("queued", displayName);
+
+  try {
+    let res;
+    if (hasDrive) {
+      const payload = {
+        session_id: driveSessionId,
+        file_id: drivePicked.id,
+        file_name: drivePicked.name,
+        effort: document.getElementById("effort").value,
+        pages: document.getElementById("pages").value,
+        instructions: document.getElementById("instructions").value,
+        dpi: document.getElementById("dpi").value,
+        hi_dpi: document.getElementById("hi_dpi").value,
+        no_critic: document.getElementById("no_critic").checked,
+        no_recrop: document.getElementById("no_recrop").checked,
+      };
+      res = await fetch("/api/drive/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } else {
+      const fd = new FormData(form);
+      if (!document.getElementById("no_critic").checked) fd.delete("no_critic");
+      if (!document.getElementById("no_recrop").checked) fd.delete("no_recrop");
+      res = await fetch("/api/analyze", { method: "POST", body: fd });
+    }
+
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}));
+      throw new Error(d.error || `HTTP ${res.status}`);
+    }
+    const { job_id } = await res.json();
+    currentJob = job_id;
+    goBtn.textContent = "Extract measurements";
+    poll();
+  } catch (err) {
+    errBox.textContent = (hasDrive ? "Drive analysis failed: " : "Upload failed: ") + err.message;
+    errBox.style.display = "block";
+    goBtn.disabled = false;
+    goBtn.textContent = "Extract measurements";
+    runningEl.style.display = "none";
+    idleEl.style.display = "block";
+  }
+});
+
+function setStatus(s, file) {
+  dot.className = "dot " + (s === "running" ? "running" : s === "done" ? "done" : s === "error" ? "error" : "");
+  statusText.textContent = s;
+  if (file) statusFile.textContent = file;
+}
+
+async function poll() {
+  if (!currentJob) return;
+  try {
+    const res = await fetch(`/api/job/${currentJob}?since=${logOffset}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    setStatus(data.status, data.pdf_name);
+    if (data.log && data.log.length) {
+      logEl.textContent += (logEl.textContent ? "\n" : "") + data.log.join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+      logOffset = data.log_total;
+    }
+
+    if (data.status === "done") {
+      await loadResults(data);
+      goBtn.disabled = false;
+      return;
+    }
+    if (data.status === "error") {
+      errBox.textContent = data.error || "Extraction failed. See log.";
+      errBox.style.display = "block";
+      goBtn.disabled = false;
+      return;
+    }
+    pollTimer = setTimeout(poll, 800);
+  } catch (e) {
+    errBox.textContent = "Polling error: " + e.message;
+    errBox.style.display = "block";
+    goBtn.disabled = false;
+  }
+}
+
+async function loadResults(data) {
+  try {
+    const [jsonRes, mdRes] = await Promise.all([
+      fetch(`/api/job/${currentJob}/json`),
+      fetch(`/api/job/${currentJob}/summary`),
+    ]);
+    const jj = await jsonRes.json();
+    const md = await mdRes.text();
+
+    const totals = jj.document_totals || {};
+    document.getElementById("total-pages").textContent = totals.pages_processed ?? "–";
+    document.getElementById("total-meas").textContent = totals.total_measurements ?? "–";
+    document.getElementById("total-unres").textContent = totals.total_unresolved ?? "–";
+    document.getElementById("summary").innerHTML = renderMarkdown(md);
+    document.getElementById("dl-json").href = `/api/job/${currentJob}/download/json`;
+    document.getElementById("dl-md").href = `/api/job/${currentJob}/download/summary`;
+    const dlReport = document.getElementById("dl-report");
+    if (data.has_report) {
+      dlReport.href = `/api/job/${currentJob}/download/report`;
+      dlReport.style.display = "";
+    } else {
+      dlReport.style.display = "none";
+    }
+    populateRecipients();
+    resultsEl.style.display = "block";
+  } catch (e) {
+    errBox.textContent = "Could not load results: " + e.message;
+    errBox.style.display = "block";
+  }
+}
+
+// Tiny markdown renderer (headings, bold, italic, code, lists, paragraphs)
+function renderMarkdown(src) {
+  const esc = s => s.replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+  const lines = src.split("\n");
+  let html = "", inList = false, inPara = false;
+  const flushPara = () => { if (inPara) { html += "</p>"; inPara = false; } };
+  const flushList = () => { if (inList) { html += "</ul>"; inList = false; } };
+  const inline = s => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>");
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { flushPara(); flushList(); continue; }
+    const h = line.match(/^(#{1,6})\s+(.*)$/);
+    if (h) { flushPara(); flushList(); html += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`; continue; }
+    if (line.match(/^\s*[-*]\s+/)) {
+      flushPara();
+      if (!inList) { html += "<ul>"; inList = true; }
+      html += `<li>${inline(line.replace(/^\s*[-*]\s+/, ""))}</li>`;
+      continue;
+    }
+    flushList();
+    if (!inPara) { html += "<p>"; inPara = true; } else { html += " "; }
+    html += inline(line);
+  }
+  flushPara(); flushList();
+  return html;
+}
+</script>
+</body>
+</html>

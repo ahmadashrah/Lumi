@@ -1,0 +1,22 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+web_jobs/
+run.log
+*.summary.md
+*.measurements.json
+*.gemini.md
+*.gemini.json
+*.grid*.md
+*.grid*.json
+*.quadrant.md
+*.quadrant.json
+.DS_Store
+.claude/
+
+# Sample inputs and past extraction outputs — not part of the app
+*.PDF
+page*.json
+page*.md
+ness.scan.json

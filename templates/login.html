@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in — Measurement Extractor</title>
+<style>
+  body { margin:0; background:#0f1419; color:#e8ecef;
+         font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+         min-height:100vh; display:flex; align-items:center; justify-content:center; }
+  .card { background:#1a2029; border:1px solid #2c3541; border-radius:10px;
+          padding:28px 28px 22px; width:100%; max-width:360px; }
+  h1 { margin:0 0 4px; font-size:18px; }
+  .sub { color:#8a96a3; font-size:13px; margin-bottom:22px; }
+  label { display:block; font-size:12px; color:#8a96a3; margin-bottom:6px;
+          text-transform:uppercase; letter-spacing:0.04em; }
+  input { width:100%; background:#222a35; color:#e8ecef; border:1px solid #2c3541;
+          border-radius:6px; padding:9px 11px; font:inherit; outline:none; }
+  input:focus { border-color:#4f8cff; }
+  button { width:100%; background:#4f8cff; color:white; border:0; border-radius:6px;
+           padding:11px; font:inherit; font-weight:600; cursor:pointer; margin-top:14px; }
+  button:hover { background:#3a6fd1; }
+  .err { background:rgba(248,113,113,0.08); border:1px solid rgba(248,113,113,0.3);
+         color:#f87171; padding:8px 10px; border-radius:6px; font-size:13px; margin-top:12px; }
+</style>
+</head>
+<body>
+  <form class="card" method="post">
+    <h1>Measurement Extractor</h1>
+    <div class="sub">Enter the team password to continue.</div>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autofocus required />
+    {% if error %}<div class="err">{{ error }}</div>{% endif %}
+    <button type="submit">Sign in</button>
+  </form>
+</body>
+</html>
